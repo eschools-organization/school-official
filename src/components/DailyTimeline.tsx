@@ -16,6 +16,7 @@ interface DailyTimelineProps {
 interface ClassEntry {
   _id: string;
   classname: string;
+  subjects?: Array<{ subject_id: string; teacher_id?: string; hours_per_week?: number }>;
   calendar?: Array<Array<{ subject_id: string; teacher_id: string } | null> | null>;
 }
 
@@ -167,8 +168,16 @@ const DailyTimeline: React.FC<DailyTimelineProps> = ({ classId }) => {
     }
   }
 
-  // Get selected day's lessons array
-  const dayLessons = isHolidayDay ? [] : (classData?.calendar?.[effectiveDayIdx] || []);
+  // Get selected day's lessons array (hide subjects with hours_per_week <= 0 this academic year)
+  const zeroHourSubjectIds = new Set(
+    (classData?.subjects || [])
+      .filter((s) => s && s.subject_id && typeof s.hours_per_week === 'number' && s.hours_per_week <= 0)
+      .map((s) => String(s.subject_id))
+  );
+  const rawDayLessons = isHolidayDay ? [] : (classData?.calendar?.[effectiveDayIdx] || []);
+  const dayLessons = rawDayLessons.map((slot) =>
+    slot && slot.subject_id && zeroHourSubjectIds.has(String(slot.subject_id)) ? null : slot
+  );
 
   return (
     <div style={{

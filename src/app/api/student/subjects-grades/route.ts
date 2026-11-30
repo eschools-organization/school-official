@@ -99,11 +99,12 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Deduplicate and filter valid subjects
+  // Deduplicate and filter valid subjects (exclude subjects with hours_per_week <= 0 for this academic year)
   const seenSubjectIds = new Set<string>();
   const uniqueSubjectsToUse = [];
   for (const s of subjectsToUse) {
     if (!s || !s.subject_id) continue;
+    if (typeof s.hours_per_week === "number" && s.hours_per_week <= 0) continue;
     const sid = s.subject_id.toString();
     if (!seenSubjectIds.has(sid)) {
       seenSubjectIds.add(sid);
