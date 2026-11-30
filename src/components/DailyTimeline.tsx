@@ -113,7 +113,8 @@ const DailyTimeline: React.FC<DailyTimelineProps> = ({ classId }) => {
       if (!res.ok) return [];
       return res.json();
     },
-    refetchInterval: 10000
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false
   });
 
   const { data: classExams } = useQuery<any[]>({
@@ -125,7 +126,8 @@ const DailyTimeline: React.FC<DailyTimelineProps> = ({ classId }) => {
       return res.json();
     },
     enabled: !!classId,
-    refetchInterval: 10000
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false
   });
 
   const classData = classesList?.find(c => c._id === classId);

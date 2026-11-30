@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import path from "path";
 import fs from "fs/promises";
+import { requireRole } from "@/lib/server-auth";
 
-// Forbidden executable file extensions
-const DANGEROUS_EXTENSIONS = [
-  ".exe", ".bat", ".bin", ".cmd", ".sh", ".ps1", ".msi", ".dll", ".scr", ".vbs", ".jar", ".com", ".pif", ".application", ".gadget", ".wsf"
-];
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
-// Allowed MIME magic signatures (file headers)
+// Strict allowlist of safe file extensions (blocks .html, .svg, .js, .exe, .sh, etc.)
+const ALLOWED_EXTENSIONS = new Set([
+  ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".csv",
+  ".jpg", ".jpeg", ".png", ".webp", ".gif",
+  ".zip", ".rar", ".mp3", ".mp4",
+]);
+
+// Forbidden executable magic signatures (file headers)
 const DANGEROUS_MAGIC_HEADERS = [
   "4d5a", // MZ (.exe, .dll)
   "7f454c46", // ELF (.bin, Linux executable)
@@ -16,6 +21,9 @@ const DANGEROUS_MAGIC_HEADERS = [
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = requireRole(req, ["admin", "superadmin", "resource_center", "teacher", "student"]);
+    if (auth.error) return auth.error;
+
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
 
@@ -23,13 +31,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "ფაილი არ არის ატვირთული" }, { status: 400 });
     }
 
-    const filename = file.name || "file";
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      return NextResponse.json({
+        error: "ფაილის ზომა აჭარბებს დასაშვებ ლიმიტს (მაქს. 10MB)!",
+        blocked: true
+      }, { status: 400 });
+    }
+
+    const filename = path.basename(file.name || "file");
     const ext = path.extname(filename).toLowerCase();
 
-    // 1. Check Extension
-    if (DANGEROUS_EXTENSIONS.includes(ext)) {
+    // 1. Strict Extension Allowlist Check
+    if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
       return NextResponse.json({
-        error: `უსაფრთხოების დარღვევა: საშიში გაფართოების ფაილი (${ext}) დაბლოკილია!`,
+        error: `უსაფრთხოების დარღვევა: ფაილის ტიპი (${ext || "უცნობი"}) დაუშვებელია!`,
         blocked: true
       }, { status: 400 });
     }

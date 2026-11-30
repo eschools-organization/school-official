@@ -1,14 +1,15 @@
 "use client";
 import "@/lib/polyfills";
-import React, { useState, Suspense, Component, ErrorInfo } from "react";
+import React, { useState, Suspense, lazy, Component, ErrorInfo } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { ColorProvider } from "@/components/ColorContext";
 import AppWrapper from "@/components/AppWrapper";
-import StartPage from "@/pages-legacy/start/StartPage";
-import Student from "@/pages-legacy/student/Student";
-import Admin from "@/pages-legacy/admin/Admin";
-import Teacher from "@/pages-legacy/teacher/Teacher";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const StartPage = lazy(() => import("@/pages-legacy/start/StartPage"));
+const Student = lazy(() => import("@/pages-legacy/student/Student"));
+const Admin = lazy(() => import("@/pages-legacy/admin/Admin"));
+const Teacher = lazy(() => import("@/pages-legacy/teacher/Teacher"));
 
 // App build version - incrementing this forces mobile and desktop browsers to purge stale caches
 const APP_VERSION = "2026.10.30.1";

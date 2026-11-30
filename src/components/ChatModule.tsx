@@ -52,7 +52,8 @@ const ChatModule: React.FC<ChatModuleProps> = ({ currentUser }) => {
       if (!response.ok) throw new Error();
       return response.json();
     },
-    refetchInterval: 4000 // Poll for new messages every 4 seconds
+    refetchInterval: 10000, // Poll for new messages every 10 seconds when tab is active
+    refetchIntervalInBackground: false
   });
 
   // 2. Fetch available contacts list
@@ -74,7 +75,8 @@ const ChatModule: React.FC<ChatModuleProps> = ({ currentUser }) => {
       return response.json();
     },
     enabled: !!selectedContact?.id,
-    refetchInterval: 2500 // Poll active conversation faster (every 2.5s)
+    refetchInterval: 6000, // Poll active conversation every 6 seconds when tab is active
+    refetchIntervalInBackground: false
   });
 
   // Auto-scroll to bottom of conversation

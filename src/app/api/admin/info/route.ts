@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ message: "Missing user_ID parameter" }, { status: 400 });
   }
   const db = await getDb();
-  const result = await db.collection("admins").findOne({ user_ID: userID });
+  const result = await db.collection("admins").findOne({ user_ID: userID }, { projection: { password: 0 } });
   if (result) {
     return NextResponse.json(result);
   }

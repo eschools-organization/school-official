@@ -2,10 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, getGradesCollectionName } from "@/lib/db";
 import { ObjectId } from "mongodb";
 import { invalidateCache } from "@/lib/cache";
+import { requireRole, isAdminRole } from "@/lib/server-auth";
+import { logGradeAudit, actorFromSession } from "@/lib/audit";
 
 export async function POST(req: NextRequest) {
   try {
-    const { date, class_id, subject_id, isAdmin, teacher_id } = await req.json();
+    const auth = requireRole(req, ["teacher", "admin", "superadmin"]);
+    if (auth.error) return auth.error;
+    const isAdmin = isAdminRole(auth.session.role);
+
+    const { date, class_id, subject_id, teacher_id } = await req.json();
 
     if (!date) {
       return NextResponse.json({ message: "date ველი აუცილებელია" }, { status: 400 });
@@ -65,6 +71,15 @@ export async function POST(req: NextRequest) {
     const result = await collection.deleteMany(filter);
 
     invalidateCache(["student_grades_", "top_students_api", "class_stats_", "class_grades_"]);
+
+    void logGradeAudit(db, {
+      action: "day_delete",
+      actor: actorFromSession(auth.session),
+      date,
+      class_id: class_id ? String(class_id) : undefined,
+      subject_id: subject_id ? String(subject_id) : undefined,
+      count: result.deletedCount,
+    });
 
     return NextResponse.json({
       message: `${date} თარიღის მონაცემები წარმატებით წაიშალა!`,

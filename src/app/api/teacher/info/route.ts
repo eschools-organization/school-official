@@ -12,13 +12,15 @@ export async function GET(req: NextRequest) {
   const db = await getDb();
 
   let result = null;
+  const projection = { password: 0 };
   if (ObjectId.isValid(trimmedId)) {
-    result = await db.collection("teachers").findOne({ _id: new ObjectId(trimmedId) });
+    result = await db.collection("teachers").findOne({ _id: new ObjectId(trimmedId) }, { projection });
   }
   if (!result) {
-    result = await db.collection("teachers").findOne({
-      $or: [{ ID: trimmedId }, { user_ID: trimmedId }]
-    });
+    result = await db.collection("teachers").findOne(
+      { $or: [{ ID: trimmedId }, { user_ID: trimmedId }] },
+      { projection }
+    );
   }
 
   if (result) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import bcrypt from "bcryptjs";
+import { setSessionCookie } from "@/lib/server-auth";
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
@@ -45,7 +46,12 @@ export async function POST(req: NextRequest) {
       const cls = await db.collection("classes").findOne({ classname: result.classInfo.classname });
       if (cls?._id) response.class_id = cls._id.toString();
     }
-    return NextResponse.json(response);
+    const res = NextResponse.json(response);
+    return setSessionCookie(res, {
+      role: "student",
+      userId: returnId,
+      mongoId: result._id.toString(),
+    });
   }
   return NextResponse.json({ message: "მონაცემები არასწორია" }, { status: 401 });
 }

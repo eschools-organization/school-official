@@ -2,8 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, getGradesCollectionName } from "@/lib/db";
 import { ObjectId } from "mongodb";
 import { invalidateCache } from "@/lib/cache";
+import { requireRole, isAdminRole } from "@/lib/server-auth";
+import { logGradeAudit, actorFromSession } from "@/lib/audit";
 
 export async function POST(req: NextRequest) {
+  const auth = requireRole(req, ["teacher", "admin", "superadmin"]);
+  if (auth.error) return auth.error;
+  const isAdmin = isAdminRole(auth.session.role);
+
   const grade = await req.json();
 
   // Convert string IDs to ObjectId
@@ -28,7 +34,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Date validation: Admin has no date limit; Teachers restricted to 2 weeks (14 days) or gradeEntryStartDate
-  if (grade.isAdmin !== true) {
+  if (!isAdmin) {
     const gradeDate = new Date(grade.date);
     gradeDate.setHours(0, 0, 0, 0);
 
@@ -157,6 +163,25 @@ export async function POST(req: NextRequest) {
       );
 
       invalidateCache(["student_grades_", "top_students_api", "class_stats_", "class_grades_"]);
+      void logGradeAudit(db, {
+        action: "grade_submit",
+        actor: actorFromSession(auth.session),
+        date: grade.date,
+        class_id: grade.class_id ? String(grade.class_id) : undefined,
+        subject_id: grade.subject_id ? String(grade.subject_id) : undefined,
+        student_id: grade.student_id ? String(grade.student_id) : undefined,
+        lesson_num: grade.lesson_num,
+        details: {
+          mode: "update",
+          targetId: String(targetDoc._id),
+          previousPoint: targetDoc.point,
+          previousPointType: targetDoc.pointType,
+          newPoint: grade.point,
+          newPointType: grade.pointType,
+          checked: grade.checked,
+          comment: grade.comment || "",
+        },
+      });
       return NextResponse.json({ message: "ნიშანი წარმატებით განახლდა!" });
     }
   }
@@ -176,20 +201,72 @@ export async function POST(req: NextRequest) {
         );
       }
       invalidateCache(["student_grades_", "top_students_api", "class_stats_", "class_grades_"]);
+      void logGradeAudit(db, {
+        action: "grade_submit",
+        actor: actorFromSession(auth.session),
+        date: grade.date,
+        class_id: grade.class_id ? String(grade.class_id) : undefined,
+        subject_id: grade.subject_id ? String(grade.subject_id) : undefined,
+        student_id: grade.student_id ? String(grade.student_id) : undefined,
+        lesson_num: grade.lesson_num,
+        details: {
+          mode: "update_by_id",
+          targetId: String(objectId),
+          newPoint: grade.point,
+          newPointType: grade.pointType,
+          checked: grade.checked,
+          comment: grade.comment || "",
+        },
+      });
       return NextResponse.json({ message: "ნიშანი წარმატებით განახლდა!" });
     }
   }
 
-  const insertResult = await db.collection(collectionName).insertOne(grade);
+  let insertedOrUpsertedId: ObjectId | null = null;
+  if (grade.student_id && grade.subject_id && grade.date) {
+    const upsertRes = await db.collection(collectionName).updateOne(
+      {
+        student_id: grade.student_id,
+        subject_id: grade.subject_id,
+        date: grade.date,
+        lesson_num: grade.lesson_num,
+      },
+      { $set: grade },
+      { upsert: true }
+    );
+    if (upsertRes.upsertedId) {
+      insertedOrUpsertedId = upsertRes.upsertedId as ObjectId;
+    }
+  } else {
+    const insertResult = await db.collection(collectionName).insertOne(grade);
+    insertedOrUpsertedId = insertResult.insertedId;
+  }
 
-  if (insertResult.insertedId && grade.student_id) {
+  if (insertedOrUpsertedId && grade.student_id) {
     await db.collection("students").updateOne(
       { _id: grade.student_id },
-      { $addToSet: { points: insertResult.insertedId } }
+      { $addToSet: { points: insertedOrUpsertedId } }
     );
   }
 
   invalidateCache(["student_grades_", "top_students_api", "class_stats_", "class_grades_"]);
+
+  void logGradeAudit(db, {
+    action: "grade_submit",
+    actor: actorFromSession(auth.session),
+    date: grade.date,
+    class_id: grade.class_id ? String(grade.class_id) : undefined,
+    subject_id: grade.subject_id ? String(grade.subject_id) : undefined,
+    student_id: grade.student_id ? String(grade.student_id) : undefined,
+    lesson_num: grade.lesson_num,
+    details: {
+      mode: "upsert",
+      newPoint: grade.point,
+      newPointType: grade.pointType,
+      checked: grade.checked,
+      comment: grade.comment || "",
+    },
+  });
 
   return NextResponse.json({ message: "ნიშანი წარმატებით დაემატა ან განახლდა!" });
 }

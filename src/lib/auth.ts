@@ -31,6 +31,7 @@ export function clearAuthSession() {
       }
     }
     sessionStorage.clear();
+    fetch('/api/logout', { method: 'POST' }).catch(() => {});
   } catch (e) {
     console.error('Error clearing auth session:', e);
   }

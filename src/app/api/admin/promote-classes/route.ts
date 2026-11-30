@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { ObjectId } from "mongodb";
+import { requireRole } from "@/lib/server-auth";
 
 const getAcademicYearString = (date = new Date()) => {
   const year = date.getFullYear();
@@ -12,6 +13,9 @@ const getAcademicYearString = (date = new Date()) => {
 };
 
 export async function POST(req: NextRequest) {
+  const auth = requireRole(req, ["admin", "superadmin"]);
+  if (auth.error) return auth.error;
+
   try {
     const db = await getDb();
     const currentYear = getAcademicYearString();

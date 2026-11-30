@@ -97,7 +97,7 @@ export async function getGradesCollectionNames(db: Db): Promise<string[]> {
 export function formatYearToCollectionName(yearInput?: string | null): string | null {
   if (!yearInput) return null;
 
-  const rangeMatch = yearInput.match(/^(\d{4})-(\d{4})$/);
+  const rangeMatch = yearInput.match(/^(\d{2,4})[-/](\d{2,4})$/);
   if (rangeMatch) {
     const startStr = rangeMatch[1].slice(-2);
     const endStr = rangeMatch[2].slice(-2);
@@ -232,6 +232,10 @@ export function ensureIndexes(db: any, collectionName: string) {
         db.collection(collectionName).createIndex({ student_id: 1, class_id: 1, subject_id: 1, date: 1, lesson_num: 1 }),
         db.collection(collectionName).createIndex({ class_id: 1, subject_id: 1, date: 1 }),
         db.collection(collectionName).createIndex({ student_id: 1, date: 1 }),
+        db.collection(collectionName).createIndex(
+          { student_id: 1, subject_id: 1, date: 1, lesson_num: 1 },
+          { unique: true, name: "uniq_student_subject_date_lesson" }
+        ).catch(() => {}),
       ];
 
       if (!globalIndexesCreated) {
@@ -240,7 +244,9 @@ export function ensureIndexes(db: any, collectionName: string) {
           db.collection("students").createIndex({ user_ID: 1 }, { sparse: true }),
           db.collection("teachers").createIndex({ user_ID: 1 }, { sparse: true }),
           db.collection("assignments").createIndex({ class_id: 1, teacher_id: 1 }),
-          db.collection("assignment_submissions").createIndex({ assignment_id: 1, student_id: 1 })
+          db.collection("assignment_submissions").createIndex({ assignment_id: 1, student_id: 1 }),
+          db.collection("grade_audit_logs").createIndex({ createdAt: -1 }),
+          db.collection("grade_audit_logs").createIndex({ class_id: 1, subject_id: 1, date: 1 })
         );
       }
 

@@ -19,7 +19,7 @@ jobs:
             cd /var/www/html/bg
             git fetch origin main
             git reset --hard origin/main
-            git clean -fd
+            git clean -fd -e public/uploads -e .env -e .env.local
             npm install
             npm run build
             pm2 restart bg

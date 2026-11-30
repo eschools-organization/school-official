@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import bcrypt from "bcryptjs";
+import { setSessionCookie, UserRole } from "@/lib/server-auth";
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
@@ -43,13 +44,18 @@ export async function POST(req: NextRequest) {
     match = await bcrypt.compare(password.trim(), result.password);
   }
   if (match) {
-    const role = result.role || (result.user_ID === "kakhi-kakhidze" ? "superadmin" : "admin");
-    return NextResponse.json({
+    const role = (result.role || (result.user_ID === "kakhi-kakhidze" ? "superadmin" : "admin")) as UserRole;
+    const res = NextResponse.json({
       message: "ავტორიზაცია წარმატებით დასრულდა",
       user_ID: result.user_ID,
       role,
       name: result.name,
       surname: result.surname
+    });
+    return setSessionCookie(res, {
+      role,
+      userId: String(result.user_ID),
+      mongoId: result._id.toString(),
     });
   }
   return NextResponse.json({ message: "მონაცემები არასწორია" }, { status: 401 });

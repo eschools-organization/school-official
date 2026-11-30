@@ -156,15 +156,21 @@ const StudentSubjectsGrades: React.FC<StudentSubjectsGradesProps> = ({ studentId
 
             {dataLoaded && studentData && studentData.subjects.map((subject) => {
                 const absencePct = Math.max(0, 100 - (subject.annual_attendance ?? 0));
+                const isCriticalAbsence = absencePct >= 30;
+                const isWarningAbsence = !isCriticalAbsence && absencePct >= 20;
                 const externalGrade = subject.grades?.find(g => g.pointType === 4 && g.point !== -1);
-                const stats: Array<{ label: string; value: string }> = [
+                const stats: Array<{ label: string; value: string; isAlert?: 'critical' | 'warning' }> = [
                     { label: 'პირველი სემესტრის საშუალო', value: formatAvg(subject.first_semester_average) },
                     { label: 'მეორე სემესტრის საშუალო', value: formatAvg(subject.second_semester_average) },
                     { 
                         label: externalGrade ? 'ექსტერნის ნიშანი' : 'საერთო საშუალო', 
                         value: externalGrade ? externalGrade.point.toString() : formatAvg(subject.average) 
                     },
-                    { label: 'გაცდენების პროცენტობა', value: `${absencePct.toFixed(1)}%` },
+                    {
+                        label: 'გაცდენების პროცენტობა',
+                        value: `${absencePct.toFixed(1)}%`,
+                        isAlert: isCriticalAbsence ? 'critical' : isWarningAbsence ? 'warning' : undefined,
+                    },
                 ];
 
                 return (
@@ -173,8 +179,31 @@ const StudentSubjectsGrades: React.FC<StudentSubjectsGradesProps> = ({ studentId
                         borderRadius: '12px',
                         padding: '20px',
                         marginBottom: '20px',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                        border: isCriticalAbsence ? '2px solid #ef4444' : isWarningAbsence ? '2px solid #f59e0b' : undefined,
                     }}>
+                        {(isCriticalAbsence || isWarningAbsence) && (
+                            <div style={{
+                                background: isCriticalAbsence ? '#fef2f2' : '#fffbeb',
+                                border: `1px solid ${isCriticalAbsence ? '#fecaca' : '#fde68a'}`,
+                                color: isCriticalAbsence ? '#b91c1c' : '#b45309',
+                                padding: '10px 14px',
+                                borderRadius: '8px',
+                                marginBottom: '14px',
+                                fontSize: '13px',
+                                fontWeight: 700,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                            }}>
+                                <span>{isCriticalAbsence ? '🚨' : '⚠️'}</span>
+                                <span>
+                                    {isCriticalAbsence
+                                        ? `კრიტიკული გაცდენები (${absencePct.toFixed(1)}% ≥ 30%) — ექსტერნატის გამოცდის რისკი!`
+                                        : `ყურადღება: გაცდენები აღემატება 20%-ს (${absencePct.toFixed(1)}%) — უახლოვდება 30%-იან ზღვარს`}
+                                </span>
+                            </div>
+                        )}
                         <div style={{
                             display: 'flex',
                             justifyContent: 'space-between',
@@ -200,7 +229,11 @@ const StudentSubjectsGrades: React.FC<StudentSubjectsGradesProps> = ({ studentId
                         }}>
                             {stats.map((s) => (
                                 <div key={s.label} style={{
-                                    background: `linear-gradient(135deg, ${selectedColor}, ${selectedColor}99)`,
+                                    background: s.isAlert === 'critical'
+                                        ? 'linear-gradient(135deg, #dc2626, #ef4444)'
+                                        : s.isAlert === 'warning'
+                                            ? 'linear-gradient(135deg, #d97706, #f59e0b)'
+                                            : `linear-gradient(135deg, ${selectedColor}, ${selectedColor}99)`,
                                     color: 'white',
                                     padding: '18px',
                                     borderRadius: '10px',

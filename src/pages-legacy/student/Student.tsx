@@ -80,7 +80,8 @@ const Student: React.FC = () => {
             return response.json();
         },
         enabled: !!studentId,
-        refetchInterval: 5000
+        refetchInterval: 15000,
+        refetchIntervalInBackground: false
     });
 
     // Fetch announcements for unread badge evaluation
@@ -91,7 +92,8 @@ const Student: React.FC = () => {
             if (!response.ok) throw new Error();
             return response.json();
         },
-        refetchInterval: 8000
+        refetchInterval: 30000,
+        refetchIntervalInBackground: false
     });
 
     const hasUnreadMessages = React.useMemo(() => {

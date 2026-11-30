@@ -2,10 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, getGradesCollectionName } from "@/lib/db";
 import { ObjectId } from "mongodb";
 import { invalidateCache } from "@/lib/cache";
+import { requireRole, isAdminRole } from "@/lib/server-auth";
+import { logGradeAudit, actorFromSession } from "@/lib/audit";
 
 export async function POST(req: NextRequest) {
   try {
-    const { id, date, isAdmin, teacher_id } = await req.json();
+    const auth = requireRole(req, ["teacher", "admin", "superadmin"]);
+    if (auth.error) return auth.error;
+    const isAdmin = isAdminRole(auth.session.role);
+
+    const { id, date, teacher_id } = await req.json();
 
     if (!id || !date) {
       return NextResponse.json({ message: "id და date საჭიროა" }, { status: 400 });
@@ -47,6 +53,10 @@ export async function POST(req: NextRequest) {
     }
     const collectionName = getGradesCollectionName(date);
 
+    const existingDoc = await db.collection(collectionName).findOne({
+      _id: new ObjectId(id),
+    });
+
     const result = await db.collection(collectionName).deleteOne({
       _id: new ObjectId(id),
     });
@@ -56,6 +66,22 @@ export async function POST(req: NextRequest) {
     }
 
     invalidateCache(["student_grades_", "top_students_api", "class_stats_", "class_grades_"]);
+
+    void logGradeAudit(db, {
+      action: "grade_delete",
+      actor: actorFromSession(auth.session),
+      date,
+      class_id: existingDoc?.class_id ? String(existingDoc.class_id) : undefined,
+      subject_id: existingDoc?.subject_id ? String(existingDoc.subject_id) : undefined,
+      student_id: existingDoc?.student_id ? String(existingDoc.student_id) : undefined,
+      lesson_num: existingDoc?.lesson_num,
+      details: {
+        deletedId: id,
+        previousPoint: existingDoc?.point,
+        previousPointType: existingDoc?.pointType,
+        previousComment: existingDoc?.comment || "",
+      },
+    });
 
     return NextResponse.json({ message: "ნიშანი წარმატებით წაიშალა!" });
   } catch (error) {
