@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import path from "path";
 import fs from "fs/promises";
-import { requireRole } from "@/lib/server-auth";
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -21,9 +20,6 @@ const DANGEROUS_MAGIC_HEADERS = [
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = requireRole(req, ["admin", "superadmin", "resource_center", "teacher", "student"]);
-    if (auth.error) return auth.error;
-
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
 

@@ -1000,7 +1000,12 @@ const TeacherGradeEntryPage: React.FC<TeacherGradeEntryPageProps> = ({
         setInfoModalOpen(true);
       } else {
         errorCount++;
-        setInfoModalMessage("შეცდომა: ნიშნები ვერ შეინახა!");
+        let errMessage = "შეცდომა: ნიშნები ვერ შეინახა!";
+        try {
+          const errData = await res.json();
+          if (errData?.message) errMessage = errData.message;
+        } catch {}
+        setInfoModalMessage(errMessage);
         setInfoModalOpen(true);
       }
     }

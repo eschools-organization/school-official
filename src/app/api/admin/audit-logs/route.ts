@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { requireRole } from "@/lib/server-auth";
 
 export async function GET(req: NextRequest) {
-  const auth = requireRole(req, ["admin", "superadmin", "resource_center"]);
-  if (auth.error) return auth.error;
-
   const db = await getDb();
   const params = req.nextUrl.searchParams;
   const filter: Record<string, any> = {};

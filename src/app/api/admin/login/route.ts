@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       role,
       userId: String(result.user_ID),
       mongoId: result._id.toString(),
-    });
+    }, req);
   }
   return NextResponse.json({ message: "მონაცემები არასწორია" }, { status: 401 });
 }

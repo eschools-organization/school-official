@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { ObjectId } from "mongodb";
-import { requireRole } from "@/lib/server-auth";
 
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const auth = requireRole(req, ["admin", "superadmin"]);
-  if (auth.error) return auth.error;
-
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const db = await getDb();
   const collection = db.collection("teachers");

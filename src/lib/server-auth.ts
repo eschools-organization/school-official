@@ -60,14 +60,27 @@ export function verifySessionToken(token?: string | null): SessionPayload | null
   }
 }
 
-export function setSessionCookie(res: NextResponse, payload: Omit<SessionPayload, "exp">): NextResponse {
+export function setSessionCookie(
+  res: NextResponse,
+  payload: Omit<SessionPayload, "exp">,
+  req?: NextRequest
+): NextResponse {
   const token = createSessionToken(payload);
+  let isHttps = process.env.NODE_ENV === "production";
+  if (req) {
+    const forwardedProto = req.headers.get("x-forwarded-proto");
+    if (forwardedProto) {
+      isHttps = forwardedProto.split(",")[0].trim() === "https";
+    } else {
+      isHttps = req.nextUrl.protocol === "https:";
+    }
+  }
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     maxAge: Math.floor(SESSION_TTL_MS / 1000),
-    secure: process.env.NODE_ENV === "production" && process.env.DISABLE_SECURE_COOKIE !== "true",
+    secure: isHttps && process.env.DISABLE_SECURE_COOKIE !== "true",
   });
   return res;
 }

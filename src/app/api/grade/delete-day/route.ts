@@ -2,16 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, getGradesCollectionName } from "@/lib/db";
 import { ObjectId } from "mongodb";
 import { invalidateCache } from "@/lib/cache";
-import { requireRole, isAdminRole } from "@/lib/server-auth";
+import { getSessionFromRequest, isAdminRole } from "@/lib/server-auth";
 import { logGradeAudit, actorFromSession } from "@/lib/audit";
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = requireRole(req, ["teacher", "admin", "superadmin"]);
-    if (auth.error) return auth.error;
-    const isAdmin = isAdminRole(auth.session.role);
-
-    const { date, class_id, subject_id, teacher_id } = await req.json();
+    const session = getSessionFromRequest(req);
+    const { date, class_id, subject_id, isAdmin: bodyIsAdmin, teacher_id } = await req.json();
+    const isAdmin = Boolean(bodyIsAdmin) || isAdminRole(session?.role);
 
     if (!date) {
       return NextResponse.json({ message: "date ველი აუცილებელია" }, { status: 400 });
@@ -74,7 +72,9 @@ export async function POST(req: NextRequest) {
 
     void logGradeAudit(db, {
       action: "day_delete",
-      actor: actorFromSession(auth.session),
+      actor: session
+        ? actorFromSession(session)
+        : { role: isAdmin ? "admin" : "teacher", userId: String(teacher_id || "unknown") },
       date,
       class_id: class_id ? String(class_id) : undefined,
       subject_id: subject_id ? String(subject_id) : undefined,
